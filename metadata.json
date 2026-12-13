@@ -1,0 +1,11 @@
+{
+  "name": "BusGuru",
+  "description": "Android-style ongoing call voice assistant for live Bengaluru BMTC bus routes in Kannada, Hindi, English, Kanglish, and Hinglish.",
+  "requestFramePermissions": [
+    "microphone",
+    "geolocation"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
