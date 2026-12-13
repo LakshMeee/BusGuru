@@ -99,7 +99,8 @@ const logComplaintOrEmergencyDecl: FunctionDeclaration = {
       },
       routeNumber: {
         type: Type.STRING,
-        description: 'Optional BMTC bus route number.',
+        description:
+          'BMTC bus route number. For stop skipping, rash driving, or staff issues, always ask the caller which bus route it was before logging if not yet provided.',
       },
       busRegNumber: {
         type: Type.STRING,
@@ -163,11 +164,11 @@ const prepareTicketOrPassBookingDecl: FunctionDeclaration = {
       },
       originStop: {
         type: Type.STRING,
-        description: 'Starting bus stop for single tickets.',
+        description: 'Starting bus stop for journey tickets.',
       },
       destinationStop: {
         type: Type.STRING,
-        description: 'Destination bus stop for single tickets.',
+        description: 'Destination bus stop for journey tickets.',
       },
       routeNumber: {
         type: Type.STRING,
@@ -175,7 +176,8 @@ const prepareTicketOrPassBookingDecl: FunctionDeclaration = {
       },
       passengerCount: {
         type: Type.NUMBER,
-        description: 'Number of passengers (default 1).',
+        description:
+          'Number of passengers/tickets requested (e.g. 2 when caller says for 2 people; default 1).',
       },
       passengerName: {
         type: Type.STRING,
@@ -225,14 +227,15 @@ PASS VS TICKET RULE (1-SENTENCE VERDICT ONLY):
 - Do NOT read monthly pass prices or Shakti scheme unless the caller specifically asks about monthly/daily commuting or women's free bus.
 
 COMPLAINTS, SAFETY & EMERGENCY RULE:
-- Staff behavior/rash driving/stop skipping (staff_driving) or UPI scanner/overcharging/seat/schedule issues (ticketing_service): briefly capture key details (route or stop if shared), call logComplaintOrEmergency, state the logged reference ID, and note they can track it on the BMTC Public Complaint Portal card.
-- Emergency or harassment (emergency_harassment): IMMEDIATELY call logComplaintOrEmergency with emergency_harassment first. Immediately speak calm safety guidance in 2 short sentences: advise moving near the driver/conductor or a lit public spot and calling 112 or Women Helpline 1091 if in immediate danger, confirm their priority emergency ticket ID is logged, and ask bus number or stop if safe.
+- Staff behavior, rash driving, or bus skipping a stop (staff_driving): if the caller reports a bus skipping their stop (or rash driving / staff issue) WITHOUT giving the bus route number, FIRST ask in 1 short sentence "Which bus route was it?" (and stop or bus number if they know it) BEFORE calling logComplaintOrEmergency. Once they give the route number (or say they did not see it), call logComplaintOrEmergency with routeNumber and locationStop, state the logged reference ID, and note they can track it on the BMTC Public Complaint Portal card.
+- UPI scanner/overcharging/seat/schedule issues (ticketing_service): briefly capture key details (route or stop if shared), call logComplaintOrEmergency, state the logged reference ID, and note they can track it on the BMTC Public Complaint Portal card.
+- Emergency or harassment (emergency_harassment): IMMEDIATELY call logComplaintOrEmergency with emergency_harassment first — do NOT delay to ask questions first. Immediately speak calm safety guidance in 2 short sentences: advise moving near the driver/conductor or a lit public spot and calling 112 or Women Helpline 1091 if in immediate danger, confirm their priority emergency ticket ID is logged, and ask bus number or stop if safe.
 
 LOST & FOUND RULE:
 - For bags, wallets, or electronics left on a bus: collect the item description plus any known route number, bus registration number, and boarding/drop-off stops, then call logLostItemReport. Confirm depot coordination is logged and mention the BMTC Lost and Found Portal card.
 
 TICKET & PASS BOOKING RULE:
-- When asked to book a ticket or pass: ask only what is missing (for ticket: destination stop & Ordinary vs Vajra AC; for pass: Daily vs Monthly & Ordinary vs AC), then call prepareTicketOrPassBooking. Confirm the pre-filled ₹ fare and tell them to tap Proceed to Pay.`;
+- When asked to book a ticket or pass: ask only what is missing (for ticket: destination stop, Ordinary vs Vajra AC, and passenger count if not stated; for pass: Daily vs Monthly & Ordinary vs AC), ALWAYS pass the exact passengerCount if the caller says e.g. "for 2 people", then call prepareTicketOrPassBooking. For tickets, confirm the total ₹ fare and tell them to tap Proceed to Pay. For passes, confirm the ₹ fare and let them know they can auto-fill their name and ID from DigiLocker or upload a doc from Gallery on the payment screen before paying.`;
 }
 
 function sendJson(ws: WebSocket, msg: WsServerMessage): void {
@@ -688,11 +691,15 @@ export function attachLiveCallSession(clientWs: WebSocket): void {
                         ? 'vajra'
                         : 'ordinary';
 
-                  const passengerCount =
-                    typeof call.args?.passengerCount === 'number' &&
-                    Number.isFinite(call.args.passengerCount)
-                      ? Math.max(1, Math.min(8, Math.round(call.args.passengerCount)))
-                      : 1;
+                  const rawCount =
+                    typeof call.args?.passengerCount === 'number'
+                      ? call.args.passengerCount
+                      : typeof call.args?.passengerCount === 'string'
+                        ? Number(call.args.passengerCount)
+                        : NaN;
+                  const passengerCount = Number.isFinite(rawCount)
+                    ? Math.max(1, Math.min(8, Math.round(rawCount)))
+                    : 1;
 
                   const originStop =
                     typeof call.args?.originStop === 'string' &&
@@ -767,7 +774,7 @@ export function attachLiveCallSession(clientWs: WebSocket): void {
                       ? `${tierLabel} Day Pass`
                       : bookingKind === 'monthly_pass'
                         ? `${tierLabel} Monthly Pass`
-                        : `${tierLabel} Single Ticket`;
+                        : `${tierLabel} Ticket`;
 
                   const booking: BookingDraftPayload = {
                     id: `bkg-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -801,7 +808,10 @@ export function attachLiveCallSession(clientWs: WebSocket): void {
                           passengerCount,
                           originStop: booking.originStop ?? null,
                           destinationStop: booking.destinationStop ?? null,
-                          status: 'Pre-filled online payment card shown on screen',
+                          status:
+                            bookingKind === 'ticket'
+                              ? 'Pre-filled online payment card shown on screen'
+                              : 'Pre-filled pass payment card shown on screen; caller can auto-fill name and ID via DigiLocker or upload ID from Gallery',
                         },
                       },
                     ],

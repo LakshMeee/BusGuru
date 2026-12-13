@@ -14,12 +14,33 @@ const SUPPORT_TICKETS_KEY = 'busguru_support_tickets_v1';
 const LOST_FOUND_KEY = 'busguru_lost_found_v1';
 const BOOKINGS_KEY = 'busguru_bookings_v1';
 
+export function normalizeBookingTitle(title: string): string {
+  return title.replace(/\bSingle Ticket\b/gi, 'Ticket');
+}
+
 export function loadRecentCalls(): RecentCallRecord[] {
   try {
     const raw = window.localStorage.getItem(RECENTS_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw) as unknown;
-    return Array.isArray(parsed) ? (parsed as RecentCallRecord[]) : [];
+    if (!Array.isArray(parsed)) return [];
+    return (parsed as RecentCallRecord[]).map((rec) => ({
+      ...rec,
+      lastDestination: normalizeBookingTitle(rec.lastDestination),
+      feedItems: Array.isArray(rec.feedItems)
+        ? rec.feedItems.map((item) =>
+            item.kind === 'booking'
+              ? {
+                  ...item,
+                  booking: {
+                    ...item.booking,
+                    title: normalizeBookingTitle(item.booking.title),
+                  },
+                }
+              : item
+          )
+        : [],
+    }));
   } catch {
     return [];
   }
@@ -193,7 +214,11 @@ export function loadBookedTickets(): BookingDraftPayload[] {
     const raw = window.localStorage.getItem(BOOKINGS_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw) as unknown;
-    return Array.isArray(parsed) ? (parsed as BookingDraftPayload[]) : [];
+    if (!Array.isArray(parsed)) return [];
+    return (parsed as BookingDraftPayload[]).map((b) => ({
+      ...b,
+      title: normalizeBookingTitle(b.title),
+    }));
   } catch {
     return [];
   }
@@ -261,7 +286,7 @@ export function buildResumeSummary(record: RecentCallRecord): string {
     .reverse()
     .find((item) => item.kind === 'booking');
   if (latestBooking && latestBooking.kind === 'booking') {
-    return `Resuming call with ${latestBooking.booking.title} (₹${latestBooking.booking.fareInr}).`;
+    return `Resuming call with ${normalizeBookingTitle(latestBooking.booking.title)} (₹${latestBooking.booking.fareInr}).`;
   }
 
   return `Resuming recent call from ${record.origin.label}.`;

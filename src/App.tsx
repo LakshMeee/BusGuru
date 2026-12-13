@@ -42,7 +42,7 @@ import type {
 } from './types/transit';
 import { buildResumeSummary, formatRelativeTime } from './utils/storage';
 
-type BottomTab = 'home' | 'recent' | 'frequents';
+type BottomTab = 'home' | 'recent' | 'frequents' | 'tickets';
 
 const DEFAULT_LOCATION: UserLocation = {
   lat: 12.9756,
@@ -872,19 +872,15 @@ export default function App() {
 
                 {activeTab === 'recent' && (
                   <div className="space-y-6">
-                    {(bookedTickets.length > 0 ||
-                      supportTickets.length > 0 ||
+                    {(supportTickets.length > 0 ||
                       lostFoundReports.length > 0) && (
                       <div className="space-y-3">
                         <div className="flex items-baseline justify-between gap-2">
                           <h2 className="font-display text-lg font-semibold text-slate-50">
-                            Tickets & Reports
+                            Reports & Lost Items
                           </h2>
                           <span className="text-xs text-slate-400 font-mono-tabular">
-                            {bookedTickets.length +
-                              supportTickets.length +
-                              lostFoundReports.length}{' '}
-                            saved
+                            {supportTickets.length + lostFoundReports.length} saved
                           </span>
                         </div>
 
@@ -901,16 +897,6 @@ export default function App() {
                               key={r.id}
                               report={r}
                               onDismiss={() => deleteLostFound(r.id)}
-                            />
-                          ))}
-                          {bookedTickets.map((b) => (
-                            <BookingCard
-                              key={b.id}
-                              booking={b}
-                              onOpenPayment={(item) =>
-                                setActiveBookingForPayment(item)
-                              }
-                              onDismiss={() => deleteBooking(b.id)}
                             />
                           ))}
                         </div>
@@ -930,7 +916,6 @@ export default function App() {
                       </div>
 
                       {recentCalls.length === 0 &&
-                      bookedTickets.length === 0 &&
                       supportTickets.length === 0 &&
                       lostFoundReports.length === 0 ? (
                         <div className="rounded-3xl bg-[#161B24] border border-white/[0.08] p-6 text-center space-y-2.5 mt-4">
@@ -941,7 +926,7 @@ export default function App() {
                             No recent calls or reports yet
                           </p>
                           <p className="text-xs text-slate-400 leading-relaxed">
-                            Bus route lookups, tickets, complaints, and lost-item reports stay saved here automatically.
+                            Bus route lookups, complaints, and lost-item reports stay saved here automatically.
                           </p>
                         </div>
                       ) : recentCalls.length > 0 ? (
@@ -983,18 +968,79 @@ export default function App() {
                     )}
                   </div>
                 )}
+                {activeTab === 'tickets' && (
+                  <div className="space-y-4">
+                    <div className="flex items-baseline justify-between gap-2">
+                      <div className="space-y-0.5">
+                        <h2 className="font-display text-lg font-semibold text-slate-50">
+                          My Tickets
+                        </h2>
+                        <p className="text-xs text-slate-400">
+                          Booked BMTC tickets, passes, and pending checkouts
+                        </p>
+                      </div>
+                      {bookedTickets.length > 0 && (
+                        <span className="text-xs text-slate-400 font-mono-tabular shrink-0">
+                          {bookedTickets.length} saved
+                        </span>
+                      )}
+                    </div>
+
+                    {bookedTickets.length === 0 ? (
+                      <div className="rounded-3xl bg-[#161B24] border border-white/[0.08] p-6 text-center space-y-3.5 mt-4">
+                        <div className="w-11 h-11 rounded-2xl bg-[#1D2430] border border-white/[0.07] flex items-center justify-center text-teal-300 mx-auto">
+                          <Ticket className="w-5 h-5" />
+                        </div>
+                        <div className="space-y-1">
+                          <p className="text-sm font-medium text-slate-200">
+                            No tickets or passes yet
+                          </p>
+                          <p className="text-xs text-slate-400 leading-relaxed">
+                            Ask BusGuru to book an Ordinary ticket, Vajra AC ride, or Daily/Monthly pass to view it here.
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            startCall(
+                              location,
+                              'I want to book a BMTC bus ticket or pass'
+                            )
+                          }
+                          className="min-h-[44px] px-4 py-2.5 rounded-2xl bg-teal-400 hover:bg-teal-300 text-slate-950 font-semibold text-xs inline-flex items-center justify-center gap-2 transition-colors"
+                        >
+                          <Ticket className="w-4 h-4 shrink-0" />
+                          <span>Book Ticket / Pass</span>
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="space-y-3">
+                        {bookedTickets.map((b) => (
+                          <BookingCard
+                            key={b.id}
+                            booking={b}
+                            onOpenPayment={(item) =>
+                              setActiveBookingForPayment(item)
+                            }
+                            onDismiss={() => deleteBooking(b.id)}
+                          />
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
 
-              {/* Bottom 3-Tab Navigation Bar */}
+              {/* Bottom 4-Tab Navigation Bar */}
               <nav
                 aria-label="Primary navigation"
-                className="border-t border-white/[0.08] bg-[#0D121B]/95 backdrop-blur-md px-2 py-1.5 shrink-0"
+                className="border-t border-white/[0.08] bg-[#0D121B]/95 backdrop-blur-md px-1.5 py-1.5 shrink-0"
               >
-                <div className="max-w-lg mx-auto grid grid-cols-3">
+                <div className="max-w-lg mx-auto grid grid-cols-4">
                 <button
                   type="button"
                   onClick={() => setActiveTab('home')}
-                  className={`min-h-[52px] flex flex-col items-center justify-center gap-1 rounded-2xl transition-colors ${
+                  className={`min-h-[52px] px-1 flex flex-col items-center justify-center gap-1 rounded-2xl transition-colors ${
                     activeTab === 'home'
                       ? 'text-sky-300'
                       : 'text-slate-400 hover:text-slate-200'
@@ -1010,7 +1056,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => setActiveTab('recent')}
-                  className={`min-h-[52px] flex flex-col items-center justify-center gap-1 rounded-2xl transition-colors ${
+                  className={`min-h-[52px] px-1 flex flex-col items-center justify-center gap-1 rounded-2xl transition-colors ${
                     activeTab === 'recent'
                       ? 'text-sky-300'
                       : 'text-slate-400 hover:text-slate-200'
@@ -1026,7 +1072,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => setActiveTab('frequents')}
-                  className={`min-h-[52px] flex flex-col items-center justify-center gap-1 rounded-2xl transition-colors ${
+                  className={`min-h-[52px] px-1 flex flex-col items-center justify-center gap-1 rounded-2xl transition-colors ${
                     activeTab === 'frequents'
                       ? 'text-sky-300'
                       : 'text-slate-400 hover:text-slate-200'
@@ -1036,6 +1082,32 @@ export default function App() {
                   <Star className="w-5 h-5" />
                   <span className="text-[11px] font-medium whitespace-nowrap">
                     Frequents
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('tickets')}
+                  className={`min-h-[52px] px-1 flex flex-col items-center justify-center gap-1 rounded-2xl transition-colors relative ${
+                    activeTab === 'tickets'
+                      ? 'text-sky-300'
+                      : 'text-slate-400 hover:text-slate-200'
+                  }`}
+                  aria-current={activeTab === 'tickets' ? 'page' : undefined}
+                >
+                  <div className="relative">
+                    <Ticket className="w-5 h-5" />
+                    {bookedTickets.length > 0 && (
+                      <span
+                        className="absolute -top-1 -right-2 min-w-[15px] h-[15px] px-1 rounded-full bg-teal-400 text-slate-950 font-mono-tabular text-[9px] font-bold flex items-center justify-center leading-none"
+                        aria-hidden="true"
+                      >
+                        {bookedTickets.length > 9 ? '9+' : bookedTickets.length}
+                      </span>
+                    )}
+                  </div>
+                  <span className="text-[11px] font-medium whitespace-nowrap">
+                    My Tickets
                   </span>
                 </button>
                 </div>

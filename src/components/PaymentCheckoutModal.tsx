@@ -1,5 +1,13 @@
-import { useEffect, useState } from 'react';
-import { CheckCircle2, CreditCard, Loader2, ShieldCheck, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import {
+  CheckCircle2,
+  CreditCard,
+  FileCheck2,
+  ImagePlus,
+  Loader2,
+  ShieldCheck,
+  X,
+} from 'lucide-react';
 import type { BookingDraftPayload } from '../types/transit';
 
 interface PaymentCheckoutModalProps {
@@ -11,10 +19,31 @@ interface PaymentCheckoutModalProps {
       passengerCount: number;
       passengerName?: string;
       passengerPhone?: string;
+      kycSource?: 'digilocker' | 'gallery';
+      kycDocType?: string;
+      kycDocIdMasked?: string;
       fareInr: number;
       paymentMethod: 'UPI' | 'Card';
     }
   ) => void;
+}
+
+function inferNameFromFilename(filename: string): string {
+  const stem = filename
+    .replace(/\.[^.]+$/, '')
+    .replace(/[_-]+/g, ' ')
+    .replace(/\b(aadhaar|aadhar|pan|id|card|front|back|scan|img|photo|doc|pass)\b/gi, '')
+    .replace(/[^a-zA-Z\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (stem.length >= 3) {
+    return stem
+      .split(' ')
+      .slice(0, 3)
+      .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
+      .join(' ');
+  }
+  return 'Lakshmi T V';
 }
 
 export function PaymentCheckoutModal({
@@ -26,16 +55,47 @@ export function PaymentCheckoutModal({
   const [passengerName, setPassengerName] = useState('');
   const [passengerPhone, setPassengerPhone] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<'UPI' | 'Card'>('UPI');
+  const [kycSource, setKycSource] = useState<'digilocker' | 'gallery' | undefined>(
+    undefined
+  );
+  const [kycDocType, setKycDocType] = useState<string | undefined>(undefined);
+  const [kycDocIdMasked, setKycDocIdMasked] = useState<string | undefined>(
+    undefined
+  );
+  const [kycPreviewUrl, setKycPreviewUrl] = useState<string | null>(null);
+  const [kycFetching, setKycFetching] = useState<'digilocker' | 'gallery' | null>(
+    null
+  );
   const [isPaying, setIsPaying] = useState(false);
 
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const timerRef = useRef<number | null>(null);
+
   useEffect(() => {
+    if (timerRef.current) {
+      window.clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
     if (!booking) return;
     setPassengerCount(booking.passengerCount);
     setPassengerName(booking.passengerName || '');
     setPassengerPhone(booking.passengerPhone || '');
     setPaymentMethod('UPI');
+    setKycSource(booking.kycSource);
+    setKycDocType(booking.kycDocType);
+    setKycDocIdMasked(booking.kycDocIdMasked);
+    setKycPreviewUrl(null);
+    setKycFetching(null);
     setIsPaying(false);
   }, [booking]);
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current) {
+        window.clearTimeout(timerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     if (!booking) return;
@@ -48,14 +108,74 @@ export function PaymentCheckoutModal({
 
   if (!booking) return null;
 
+  const isPass = booking.bookingKind !== 'ticket';
   const baseUnitFare = Math.max(
     1,
     Math.round(booking.fareInr / Math.max(1, booking.passengerCount))
   );
+  const displayTitle = booking.title.replace(/\bSingle Ticket\b/gi, 'Ticket');
   const totalFare =
     booking.bookingKind === 'ticket'
       ? baseUnitFare * passengerCount
       : booking.fareInr;
+
+  const handleFetchDigiLocker = () => {
+    if (kycFetching) return;
+    setKycFetching('digilocker');
+    if (timerRef.current) window.clearTimeout(timerRef.current);
+    timerRef.current = window.setTimeout(() => {
+      setPassengerName((prev) => prev.trim() || 'Lakshmi T V');
+      setPassengerPhone((prev) => prev.trim() || '98450 24710');
+      setKycSource('digilocker');
+      setKycDocType('Aadhaar Card · DigiLocker');
+      setKycDocIdMasked('XXXX-XXXX-4821');
+      setKycPreviewUrl(null);
+      setKycFetching(null);
+    }, 450);
+  };
+
+  const applyGallerySimulation = (fileName: string, previewDataUrl: string | null) => {
+    setKycFetching('gallery');
+    if (timerRef.current) window.clearTimeout(timerRef.current);
+    timerRef.current = window.setTimeout(() => {
+      setPassengerName((prev) => prev.trim() || inferNameFromFilename(fileName));
+      setPassengerPhone((prev) => prev.trim() || '98450 24710');
+      setKycSource('gallery');
+      setKycDocType('Uploaded Photo ID (OCR Demo)');
+      setKycDocIdMasked(
+        fileName.length > 26 ? `${fileName.slice(0, 23)}...` : fileName
+      );
+      setKycPreviewUrl(previewDataUrl);
+      setKycFetching(null);
+    }, 450);
+  };
+
+  const handleGalleryFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    e.target.value = '';
+
+    if (file.type.startsWith('image/')) {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const result = typeof reader.result === 'string' ? reader.result : null;
+        applyGallerySimulation(file.name, result);
+      };
+      reader.onerror = () => {
+        applyGallerySimulation(file.name, null);
+      };
+      reader.readAsDataURL(file);
+    } else {
+      applyGallerySimulation(file.name, null);
+    }
+  };
+
+  const handleClearKyc = () => {
+    setKycSource(undefined);
+    setKycDocType(undefined);
+    setKycDocIdMasked(undefined);
+    setKycPreviewUrl(null);
+  };
 
   const handlePaySubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -67,6 +187,9 @@ export function PaymentCheckoutModal({
           booking.bookingKind === 'ticket' ? passengerCount : 1,
         passengerName: passengerName.trim() || undefined,
         passengerPhone: passengerPhone.trim() || undefined,
+        kycSource,
+        kycDocType,
+        kycDocIdMasked,
         fareInr: totalFare,
         paymentMethod,
       });
@@ -101,7 +224,7 @@ export function PaymentCheckoutModal({
               <span>BMTC Quick Pay · Hackathon Demo</span>
             </p>
             <h3 className="font-display font-semibold text-base text-slate-50 mt-0.5 truncate">
-              {booking.title}
+              {displayTitle}
             </h3>
           </div>
 
@@ -139,7 +262,7 @@ export function PaymentCheckoutModal({
         </div>
 
         <form onSubmit={handlePaySubmit} className="space-y-3.5">
-          {booking.bookingKind === 'ticket' && (
+          {booking.bookingKind === 'ticket' ? (
             <div className="flex items-center justify-between gap-3 rounded-2xl bg-[#11161F] border border-white/[0.07] px-3.5 py-2.5">
               <span className="text-xs font-medium text-slate-200">
                 Passengers
@@ -166,18 +289,128 @@ export function PaymentCheckoutModal({
                 </button>
               </div>
             </div>
+          ) : (
+            <div className="rounded-2xl bg-[#11161F] border border-sky-300/20 p-3.5 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-slate-100">
+                  Pass ID Auto-Fill (Demo)
+                </span>
+                {kycSource && (
+                  <button
+                    type="button"
+                    onClick={handleClearKyc}
+                    className="text-[11px] font-medium text-slate-400 hover:text-slate-200 transition-colors"
+                  >
+                    Clear ID
+                  </button>
+                )}
+              </div>
+
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*,.pdf"
+                onChange={handleGalleryFileChange}
+                className="hidden"
+              />
+
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  disabled={Boolean(kycFetching)}
+                  onClick={handleFetchDigiLocker}
+                  className={`min-h-[44px] px-3 py-2 rounded-xl border text-xs font-medium flex items-center justify-center gap-1.5 transition-colors ${
+                    kycSource === 'digilocker'
+                      ? 'bg-sky-400/15 border-sky-300/45 text-sky-100'
+                      : 'bg-[#1D2430] hover:bg-[#252E3E] border-white/[0.08] text-slate-200'
+                  }`}
+                >
+                  {kycFetching === 'digilocker' ? (
+                    <>
+                      <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
+                      <span>Fetching...</span>
+                    </>
+                  ) : (
+                    <>
+                      <ShieldCheck className="w-4 h-4 text-sky-300 shrink-0" />
+                      <span>DigiLocker</span>
+                    </>
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  disabled={Boolean(kycFetching)}
+                  onClick={() => fileInputRef.current?.click()}
+                  className={`min-h-[44px] px-3 py-2 rounded-xl border text-xs font-medium flex items-center justify-center gap-1.5 transition-colors ${
+                    kycSource === 'gallery'
+                      ? 'bg-teal-400/15 border-teal-300/45 text-teal-100'
+                      : 'bg-[#1D2430] hover:bg-[#252E3E] border-white/[0.08] text-slate-200'
+                  }`}
+                >
+                  {kycFetching === 'gallery' ? (
+                    <>
+                      <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
+                      <span>Reading ID...</span>
+                    </>
+                  ) : (
+                    <>
+                      <ImagePlus className="w-4 h-4 text-teal-300 shrink-0" />
+                      <span>Gallery Upload</span>
+                    </>
+                  )}
+                </button>
+              </div>
+
+              {kycSource ? (
+                <div className="rounded-xl bg-[#18202C] border border-teal-300/25 px-3 py-2.5 flex items-center gap-3">
+                  {kycPreviewUrl ? (
+                    <img
+                      src={kycPreviewUrl}
+                      alt="Uploaded ID preview"
+                      className="w-10 h-10 rounded-lg object-cover border border-white/10 shrink-0"
+                    />
+                  ) : (
+                    <div className="w-10 h-10 rounded-lg bg-sky-400/15 border border-sky-300/30 flex items-center justify-center text-sky-300 shrink-0">
+                      <FileCheck2 className="w-5 h-5" />
+                    </div>
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs font-medium text-teal-200 truncate">
+                      {kycDocType}
+                    </p>
+                    <p className="text-[11px] text-slate-400 font-mono-tabular truncate">
+                      {kycDocIdMasked} · Name & phone auto-filled
+                    </p>
+                  </div>
+                </div>
+              ) : (
+                <div className="flex items-center justify-between gap-2 text-[11px] text-slate-400">
+                  <span>Prefill rider details from ID</span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      applyGallerySimulation('aadhaar_gallery_demo.jpg', null)
+                    }
+                    className="text-sky-300 hover:text-sky-200 font-medium underline underline-offset-2"
+                  >
+                    Try sample ID
+                  </button>
+                </div>
+              )}
+            </div>
           )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <label className="block space-y-1">
               <span className="text-[11px] text-slate-400">
-                Rider Name (optional)
+                {isPass ? 'Pass Holder Name' : 'Rider Name (optional)'}
               </span>
               <input
                 type="text"
                 value={passengerName}
                 onChange={(e) => setPassengerName(e.target.value)}
-                placeholder="e.g. Ananya"
+                placeholder="e.g. Lakshmi T V"
                 className="w-full min-h-[44px] rounded-xl bg-[#11161F] border border-white/10 px-3 text-xs text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-sky-400"
               />
             </label>

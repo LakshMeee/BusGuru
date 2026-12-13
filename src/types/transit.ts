@@ -119,6 +119,9 @@ export interface BookingDraftPayload {
   passengerCount: number;
   passengerName?: string;
   passengerPhone?: string;
+  kycSource?: 'digilocker' | 'gallery';
+  kycDocType?: string;
+  kycDocIdMasked?: string;
   fareInr: number;
   status: 'prefilled' | 'paid';
   paymentMethod?: 'UPI' | 'Card';

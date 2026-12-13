@@ -57,12 +57,15 @@ export function BookingCard({
   onDismiss,
 }: BookingCardProps) {
   const isPaid = booking.status === 'paid';
+  const displayTitle = booking.title.replace(/\bSingle Ticket\b/gi, 'Ticket');
   const validityText =
     booking.bookingKind === 'monthly_pass'
       ? 'Valid 30 days (Demo)'
       : booking.bookingKind === 'daily_pass'
         ? 'Valid today till midnight (Demo)'
-        : 'Valid for 1 journey today (Demo)';
+        : `Valid today · ${booking.passengerCount} ${
+            booking.passengerCount === 1 ? 'passenger' : 'passengers'
+          } (Demo)`;
 
   return (
     <div
@@ -97,7 +100,7 @@ export function BookingCard({
             )}
           </div>
           <h3 className="font-display font-semibold text-[15px] text-slate-100 mt-1">
-            {booking.title}
+            {displayTitle}
           </h3>
         </div>
 
@@ -110,7 +113,7 @@ export function BookingCard({
               type="button"
               onClick={onDismiss}
               className="min-w-[36px] min-h-[36px] -mr-1 -mt-1 rounded-full bg-white/[0.06] hover:bg-white/[0.12] text-slate-300 hover:text-white flex items-center justify-center shrink-0 transition-colors"
-              aria-label={`Dismiss ${booking.title}`}
+              aria-label={`Dismiss ${displayTitle}`}
             >
               <X className="w-4 h-4" />
             </button>
@@ -152,13 +155,23 @@ export function BookingCard({
               Paid via {booking.paymentMethod || 'UPI'} · Demo
             </p>
             <p className="text-[11px] text-slate-400">{validityText}</p>
+            {booking.kycSource && (
+              <p className="text-[11px] text-sky-300 truncate">
+                {booking.kycSource === 'digilocker'
+                  ? 'DigiLocker Verified'
+                  : 'Gallery ID Uploaded'}
+                {booking.kycDocIdMasked ? ` · ${booking.kycDocIdMasked}` : ''}
+              </p>
+            )}
           </div>
           <QrPreviewMatrix seed={booking.ticketCode || booking.id} />
         </div>
       ) : (
         <div className="pt-1 flex flex-wrap items-center justify-between gap-3">
           <span className="text-[11px] text-slate-400">
-            Details pre-filled from call (Hackathon Demo)
+            {booking.bookingKind === 'ticket'
+              ? 'Details pre-filled from call (Hackathon Demo)'
+              : 'Auto-fill ID via DigiLocker or Gallery on Pay'}
           </span>
           <button
             type="button"

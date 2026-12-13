@@ -226,7 +226,9 @@ export function useLiveCall() {
       (latestLost
         ? `Lost: ${latestLost.report.itemDescription} (${latestLost.report.referenceId})`
         : undefined) ||
-      (latestBooking ? latestBooking.booking.title : 'BMTC Support Call');
+      (latestBooking
+        ? latestBooking.booking.title.replace(/\bSingle Ticket\b/gi, 'Ticket')
+        : 'BMTC Support Call');
 
     const record: RecentCallRecord = {
       id: callId,
@@ -999,6 +1001,9 @@ export function useLiveCall() {
         passengerCount: number;
         passengerName?: string;
         passengerPhone?: string;
+        kycSource?: 'digilocker' | 'gallery';
+        kycDocType?: string;
+        kycDocIdMasked?: string;
         fareInr: number;
         paymentMethod: 'UPI' | 'Card';
       }
